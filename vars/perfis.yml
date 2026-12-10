@@ -18,6 +18,12 @@
 # (JobTemplate/Workflow), cri = add, full = tudo (inclusive delete, sync,
 # ad hoc e aprovar workflow).
 #
+# EXECUTION ENVIRONMENT: o AAP 2.7 nao tem "awx.view_executionenvironment"
+# (so add/change/delete). EEs globais (sem Organization) sao visiveis para
+# todos; EEs de uma Organization ficam visiveis para quem enxerga a Org
+# (shared.view_organization, presente em todos os perfis). So o
+# Administrator cria/edita/apaga EE da Org.
+#
 # CRIAR JOB TEMPLATE: o AAP 2.7 nao tem "awx.add_jobtemplate". Cria JT quem
 # tem "use" no Project E no Inventory escolhidos (e "use" na Credential
 # anexada). Por isso Administrator, Operator e Developer criam JT.
@@ -70,7 +76,6 @@ rbac_perfis:
       - awx.change_notificationtemplate
       - awx.delete_notificationtemplate
       - awx.add_executionenvironment
-      - awx.view_executionenvironment
       - awx.change_executionenvironment
       - awx.delete_executionenvironment
 
@@ -98,7 +103,6 @@ rbac_perfis:
       - awx.change_workflowjobtemplate
       - awx.execute_workflowjobtemplate
       - awx.view_notificationtemplate
-      - awx.view_executionenvironment
 
   - nome: Developer
     descricao: Desenvolve Projects, Job Templates e Workflows; usa Credentials e Inventories
@@ -119,7 +123,6 @@ rbac_perfis:
       - awx.change_workflowjobtemplate
       - awx.execute_workflowjobtemplate
       - awx.view_notificationtemplate
-      - awx.view_executionenvironment
 
   - nome: Auditor
     descricao: Somente leitura de tudo na Organization
@@ -131,4 +134,3 @@ rbac_perfis:
       - awx.view_jobtemplate
       - awx.view_workflowjobtemplate
       - awx.view_notificationtemplate
-      - awx.view_executionenvironment

@@ -30,7 +30,10 @@ de Usuário". Quem está numa Org não vê nada das outras.
 | Developer | ver·usar | ver·usar | ver·editar·usar | criar·ver·editar·executar | criar·ver·editar·executar | ver |
 | Auditor | ver | ver | ver | ver | ver | ver |
 
-*full* = tudo, inclusive apagar, sync, ad hoc e aprovar workflow. As
+*full* = tudo, inclusive apagar, sync, ad hoc e aprovar workflow.
+O AAP 2.7 não tem permissão de *ver* Execution Environment: EEs globais são
+visíveis para todos, e os da Org para quem enxerga a Org (todos os perfis).
+Só o Administrator cria, edita e apaga EE da Org. As
 permissões exatas estão em [`vars/perfis.yml`](vars/perfis.yml).
 
 > **Criar Job Template:** o AAP 2.7 não tem a permissão `add_jobtemplate`.

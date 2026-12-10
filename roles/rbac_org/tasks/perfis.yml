@@ -193,14 +193,17 @@
       changed_when: true
 
 # ------------------------------------------------ novas ou ja corretas
-- name: Garantir roles novas ou ja corretas
+# So as roles que ainda NAO existem. As existentes e corretas nao sao
+# tocadas: o modulo faz PATCH mesmo sem mudanca, e alteracao em role
+# existente nao propaga para o gateway. As divergentes ja foram recriadas acima.
+- name: Criar roles que ainda nao existem
   ansible.controller.role_definition:
     name: "{{ item.name }}"
     description: "{{ item.description }}"
     content_type: "{{ item.content_type }}"
     permissions: "{{ item.permissions }}"
     state: present
-  loop: "{{ rbac_roles_desejadas | rejectattr('name', 'in', rbac_roles_divergentes) | list }}"
+  loop: "{{ rbac_roles_desejadas | rejectattr('name', 'in', rbac_perms_controller.keys() | list) | list }}"
   loop_control: {label: "{{ item.name }}"}
 
 - name: Aguardar as roles no gateway

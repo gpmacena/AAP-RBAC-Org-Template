@@ -14,6 +14,8 @@
 
   vars:
     rbac_jt_organization: Default
+    # Nome do project no AAP. Se ja existe um project deste repo com outro
+    # nome, passe-o aqui (-e / extra vars) - senao um segundo e criado.
     rbac_jt_project: AAP-RBAC-Org
     rbac_jt_scm_url: https://github.com/gpmacena/AAP-RBAC-Org.git
     rbac_jt_scm_branch: main

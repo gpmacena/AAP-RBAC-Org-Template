@@ -48,6 +48,11 @@ o login no job (variáveis `CONTROLLER_*`).
    - **Options:** marque **Update revision on launch**
 3. **Create project** e espere o status do sync ficar **Success**.
 
+> **Já tem um project apontando para este repositório com outro nome?**
+> Pode usá-lo, mas informe o nome dele na variável `rbac_jt_project` no
+> passo 5. Senão, o JT do passo 5 cria um **segundo** project chamado
+> `AAP-RBAC-Org`, e os Job Templates passam a usar esse.
+
 > Se o sync falhar ao instalar a collection `ansible.controller`, confira se
 > o Automation Hub está configurado em **Settings › Automation Execution ›
 > System** (Galaxy credentials da Organization `Default`), ou use um EE que
@@ -83,10 +88,16 @@ RBAC já com survey. Faz-se uma vez, e de novo sempre que os surveys mudarem.
    - **Execution environment:** `Default execution environment`
    - **Playbook:** `playbooks/job_templates.yml`
    - **Credentials:** `AAP Controller - Admin`
-   - **Extra variables** (só se for o caso):
+   - **Extra variables** (só o que for diferente do padrão):
      ```yaml
+     rbac_jt_project: AAP-RBAC-Org                  # nome do project do passo 3
      rbac_jt_scm_credential: GitHub - AAP-RBAC-Org   # se o repo for privado
+     rbac_jt_organization: Default                  # Org onde ficam o project e os JTs
+     rbac_jt_inventory: Localhost
+     rbac_jt_credential: AAP Controller - Admin
      ```
+     O JT cria ou atualiza o project com o nome de `rbac_jt_project`. Use
+     **o mesmo nome do passo 3** para não duplicar.
 3. **Create job template** → **Launch**.
 4. Ao terminar com **Successful**, em **Automation Execution › Templates**
    devem aparecer:
