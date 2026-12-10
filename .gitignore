@@ -1,5 +1,0 @@
-*.retry
-.vault_pass*
-vault.yml
-__pycache__/
-.ansible/
