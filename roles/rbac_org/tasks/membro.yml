@@ -1,0 +1,154 @@
+---
+# Coloca uma pessoa no Team do perfil escolhido, numa Organization, e a
+# tira dos Teams dos outros perfis DESSA Organization - ela fica com um so
+# perfil por Org. Teams de outras Orgs nao sao tocados.
+#
+# Com perfil "Nenhum", a pessoa sai de todos os Teams de perfil da Org.
+#
+# Use para usuarios locais, excecoes, ou enquanto o mapeamento do AD nao
+# existe. ATENCAO: se o Team tiver Authenticator Map do AD com revoke,
+# quem nao estiver no grupo do AD e removido do Team no proximo login -
+# nesse caso a mudanca de perfil deve ser feita no AD.
+#
+# Variaveis (survey do Job Template ou -e):
+#   rbac_user_username  username (precisa ja existir no AAP)
+#   rbac_org_name       Organization
+#   rbac_perfil         Administrator | Operator | Developer | Auditor | Nenhum
+
+- name: Calcular dados de entrada
+  ansible.builtin.set_fact:
+    mb_user: "{{ rbac_user_username | default('') | trim }}"
+    mb_org: "{{ rbac_org_name | default('') | trim }}"
+    mb_perfil: "{{ rbac_perfil | default('') | trim | title }}"
+    mb_perfis_validos: "{{ rbac_perfis | map(attribute='nome') | list }}"
+
+- name: Validar dados informados
+  ansible.builtin.assert:
+    that:
+      - mb_user | length > 0
+      - mb_org | length > 0
+      - mb_perfil in mb_perfis_validos + ['Nenhum']
+    fail_msg: >-
+      Informe username, Organization e um perfil valido
+      ({{ (mb_perfis_validos + ['Nenhum']) | join(', ') }}).
+    quiet: true
+
+# ------------------------------------------------------------- consultas
+- name: Buscar o usuario
+  ansible.builtin.uri:
+    url: "{{ aap_host }}/api/gateway/v1/users/?username={{ mb_user | urlencode }}"
+  register: mb_user_lookup
+  check_mode: false
+
+- name: Falhar se o usuario nao existir
+  ansible.builtin.assert:
+    that: mb_user_lookup.json.count == 1
+    fail_msg: "Usuario '{{ mb_user }}' nao encontrado (usuarios do AD so aparecem apos o primeiro login)."
+    quiet: true
+
+- name: Buscar a Organization
+  ansible.builtin.uri:
+    url: "{{ aap_host }}/api/gateway/v1/organizations/?name={{ mb_org | urlencode }}"
+  register: mb_org_lookup
+  check_mode: false
+
+- name: Falhar se a Organization nao existir
+  ansible.builtin.assert:
+    that: mb_org_lookup.json.count == 1
+    fail_msg: "Organization '{{ mb_org }}' nao encontrada. Crie antes com o playbook org.yml."
+    quiet: true
+
+- name: Buscar os Teams de perfil da Organization
+  ansible.builtin.uri:
+    url: "{{ aap_host }}/api/gateway/v1/teams/?name={{ (mb_org ~ ' - ' ~ item) | urlencode }}&organization={{ mb_org_lookup.json.results[0].id }}"
+  loop: "{{ mb_perfis_validos }}"
+  register: mb_teams_lookup
+  check_mode: false
+
+- name: Buscar a role de membro de Team
+  ansible.builtin.uri:
+    url: "{{ aap_host }}/api/gateway/v1/role_definitions/?name={{ rbac_team_member_role | urlencode }}"
+  register: mb_tm_lookup
+  check_mode: false
+
+- name: Registrar ids
+  ansible.builtin.set_fact:
+    mb_user_id: "{{ mb_user_lookup.json.results[0].id }}"
+    mb_tm_id: "{{ mb_tm_lookup.json.results[0].id }}"
+    # perfil -> id do Team (so os Teams que existem)
+    mb_team_ids: >-
+      {%- set out = {} -%}
+      {%- for r in mb_teams_lookup.results if r.json.count == 1 -%}
+      {%-   set _ = out.update({r.item: r.json.results[0].id | string}) -%}
+      {%- endfor -%}
+      {{ out }}
+
+- name: Falhar se o Team do perfil nao existir
+  ansible.builtin.assert:
+    that: mb_perfil == 'Nenhum' or mb_perfil in mb_team_ids
+    fail_msg: >-
+      Team '{{ mb_org }} - {{ mb_perfil }}' nao existe. Rode o playbook org.yml
+      incluindo o perfil {{ mb_perfil }}.
+    quiet: true
+
+- name: Ler em quais Teams de perfil da Org o usuario esta
+  ansible.builtin.uri:
+    url: "{{ aap_host }}/api/gateway/v1/role_user_assignments/?user={{ mb_user_id }}&role_definition={{ mb_tm_id }}&page_size=200"
+  register: mb_current
+  check_mode: false
+
+# Filtra tambem no resultado (usuario, role e Teams da Org), para nunca
+# mexer em vinculo de outra pessoa ou de outra Org mesmo que a API ignore
+# algum filtro.
+- name: Calcular o que remover e o que adicionar
+  ansible.builtin.set_fact:
+    mb_to_remove: >-
+      {%- set keep = mb_team_ids[mb_perfil] | default('') -%}
+      {%- set out = [] -%}
+      {%- for a in mb_current.json.results
+            if a.user | string == mb_user_id | string
+            and a.role_definition | string == mb_tm_id | string
+            and a.object_id | string in mb_team_ids.values() | list
+            and a.object_id | string != keep -%}
+      {%-   set perfil = (mb_team_ids | dict2items | selectattr('value', 'equalto', a.object_id | string) | first).key -%}
+      {%-   set _ = out.append({'id': a.id, 'team': mb_org ~ ' - ' ~ perfil}) -%}
+      {%- endfor -%}
+      {{ out }}
+    mb_ja_membro: >-
+      {{ mb_perfil != 'Nenhum' and
+         (mb_current.json.results
+          | selectattr('role_definition', 'equalto', mb_tm_id | int)
+          | map(attribute='object_id') | map('string')
+          | select('equalto', mb_team_ids[mb_perfil] | default('')) | list | length > 0) }}
+
+# ------------------------------------------------------------- alteracoes
+- name: Remover dos Teams dos outros perfis da Org
+  ansible.builtin.uri:
+    url: "{{ aap_host }}/api/gateway/v1/role_user_assignments/{{ item.id }}/"
+    method: DELETE
+    status_code: [204, 404]
+  loop: "{{ mb_to_remove }}"
+  loop_control: {label: "{{ mb_user }} -x- {{ item.team }}"}
+  changed_when: true
+
+- name: Adicionar ao Team do perfil
+  ansible.builtin.uri:
+    url: "{{ aap_host }}/api/gateway/v1/role_user_assignments/"
+    method: POST
+    body_format: json
+    body:
+      role_definition: "{{ mb_tm_id | int }}"
+      user: "{{ mb_user_id | int }}"
+      object_id: "{{ mb_team_ids[mb_perfil] }}"
+    status_code: 201
+  when: mb_perfil != 'Nenhum' and not mb_ja_membro | bool
+  changed_when: true
+
+- name: Resumo
+  ansible.builtin.debug:
+    msg:
+      - "Usuario: {{ mb_user }}"
+      - "Organization: {{ mb_org }}"
+      - "Perfil: {{ mb_perfil }}{{ ' (ja era membro)' if mb_ja_membro | bool else '' }}"
+      - "Team: {{ (mb_org ~ ' - ' ~ mb_perfil) if mb_perfil != 'Nenhum' else 'nenhum' }}"
+      - "Removido de: {{ mb_to_remove | map(attribute='team') | join(', ') if mb_to_remove | length > 0 else 'nenhum' }}"

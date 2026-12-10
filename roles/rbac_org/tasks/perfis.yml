@@ -1,0 +1,215 @@
+---
+# Garante as roles genericas "Perfil - {nome}" (vars/perfis.yml), uma por
+# perfil, para o AAP inteiro. Sao roles de Organization (shared.organization):
+# a Organization onde valem e escolhida na atribuicao (tasks/org.yml).
+#
+# PROBLEMA (AAP 2.7): alterar as permissoes de uma role que ja existe NAO
+# propaga para o gateway - so create/delete propagam. Por isso, se as
+# permissoes desejadas divergem do controller OU do gateway, a role e
+# apagada e recriada, e as atribuicoes dela (Team e User, em TODAS as Orgs)
+# sao guardadas antes e refeitas depois. Durante esses segundos, quem tem o
+# perfil fica sem ele: rode mudancas de permissao em janela de manutencao.
+#
+# Em --check nada e apagado/recriado - so avisa quais roles divergem.
+
+# ------------------------------------------- permissoes aceitas pelo AAP
+- name: Ler as permissoes aceitas pelo AAP em roles de Organization
+  ansible.builtin.uri:
+    url: "{{ aap_host }}/api/controller/v2/role_metadata/"
+    status_code: [200, 404]
+  register: rbac_role_metadata
+  check_mode: false  # consulta somente leitura
+
+- name: Registrar as permissoes aceitas
+  ansible.builtin.set_fact:
+    # So usa a lista se vier no formato esperado ("app.codename", com a
+    # propria view_organization); senao nao filtra nada (nunca esvazia role).
+    rbac_allowed_org_perms: >-
+      {%- set perms = (rbac_role_metadata.json.allowed_permissions | default({}))['shared.organization'] | default([])
+                      if rbac_role_metadata.status == 200 else [] -%}
+      {{ perms if 'shared.view_organization' in perms else [] }}
+
+- name: Avisar sobre permissoes que o AAP nao reconhece (serao ignoradas)
+  ansible.builtin.debug:
+    msg: >-
+      {{ rbac_role_prefix ~ item.nome }}: ignorando
+      {{ item.permissions | difference(rbac_allowed_org_perms) | join(', ') }}
+  loop: "{{ rbac_perfis }}"
+  loop_control: {label: "{{ item.nome }}"}
+  when:
+    - rbac_allowed_org_perms | length > 0
+    - item.permissions | difference(rbac_allowed_org_perms) | length > 0
+
+- name: Listar o que o AAP oferece e o Administrator nao tem
+  ansible.builtin.debug:
+    msg: >-
+      Permissoes de Organization fora do Administrator (revise se ele precisa):
+      {{ rbac_allowed_org_perms
+         | difference(rbac_perfis | selectattr('nome', 'equalto', 'Administrator')
+                                  | map(attribute='permissions') | first | default([]))
+         | sort | join(', ') }}
+  when: rbac_allowed_org_perms | length > 0
+
+- name: Montar as roles desejadas
+  ansible.builtin.set_fact:
+    rbac_roles_desejadas: >-
+      {%- set out = [] -%}
+      {%- for p in rbac_perfis -%}
+      {%-   set perms = p.permissions | intersect(rbac_allowed_org_perms)
+                        if rbac_allowed_org_perms | length > 0 else p.permissions -%}
+      {%-   set _ = out.append({'name': rbac_role_prefix ~ p.nome,
+                               'description': p.descricao | default(p.nome),
+                               'content_type': 'shared.organization',
+                               'permissions': perms}) -%}
+      {%- endfor -%}
+      {{ out }}
+
+# ------------------------------------------------- estado atual das roles
+- name: Ler roles atuais no controller
+  ansible.builtin.set_fact:
+    rbac_perms_controller: >-
+      {{ query('ansible.controller.controller_api', 'role_definitions',
+               query_params={'managed': false}, return_all=true)
+         | items2dict(key_name='name', value_name='permissions') }}
+
+# Consulta por nome (a lista inteira e paginada e poderia esconder roles).
+- name: Ler roles atuais no gateway
+  ansible.builtin.uri:
+    url: "{{ aap_host }}/api/gateway/v1/role_definitions/?name={{ item.name | urlencode }}"
+  loop: "{{ rbac_roles_desejadas }}"
+  loop_control: {label: "{{ item.name }}"}
+  register: rbac_gateway_roles_lookup
+  check_mode: false  # consulta somente leitura
+
+- name: Mapear permissoes atuais do gateway por nome de role
+  ansible.builtin.set_fact:
+    rbac_perms_gateway: >-
+      {{ rbac_gateway_roles_lookup.results | map(attribute='json') | map(attribute='results')
+         | flatten | items2dict(key_name='name', value_name='permissions') }}
+
+- name: Calcular roles existentes com permissoes divergentes
+  ansible.builtin.set_fact:
+    rbac_roles_divergentes: >-
+      {%- set out = [] -%}
+      {%- for r in rbac_roles_desejadas -%}
+      {%-   set ctrl = rbac_perms_controller[r.name] | default(none) -%}
+      {%-   set gw = rbac_perms_gateway[r.name] | default(none) -%}
+      {%-   if ctrl is not none and ((ctrl | sort) != (r.permissions | sort)
+                                     or gw is none or (gw | sort) != (r.permissions | sort)) -%}
+      {%-     set _ = out.append(r.name) -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ out }}
+
+- name: Avisar quais roles seriam recriadas
+  ansible.builtin.debug:
+    msg: >-
+      [check mode] '{{ item }}' diverge do desejado no controller/gateway e
+      seria apagada e recriada (afeta TODAS as Orgs que usam esse perfil).
+  loop: "{{ rbac_roles_divergentes }}"
+  when: ansible_check_mode
+
+# ------------------------------------------ corrigir divergentes (recriar)
+- name: Recriar roles com permissoes divergentes
+  when: not ansible_check_mode and rbac_roles_divergentes | length > 0
+  block:
+    - name: Guardar atribuicoes de Team das roles divergentes
+      ansible.builtin.set_fact:
+        rbac_backup_team: >-
+          {%- set out = [] -%}
+          {%- for name in rbac_roles_divergentes -%}
+          {%-   for a in query('ansible.controller.controller_api', 'role_team_assignments',
+                               query_params={'role_definition__name': name}, return_all=true) -%}
+          {%-     set _ = out.append({'role': name, 'team': a.team, 'object_id': a.object_id}) -%}
+          {%-   endfor -%}
+          {%- endfor -%}
+          {{ out }}
+
+    - name: Guardar atribuicoes de User das roles divergentes
+      ansible.builtin.set_fact:
+        rbac_backup_user: >-
+          {%- set out = [] -%}
+          {%- for name in rbac_roles_divergentes -%}
+          {%-   for a in query('ansible.controller.controller_api', 'role_user_assignments',
+                               query_params={'role_definition__name': name}, return_all=true) -%}
+          {%-     set _ = out.append({'role': name, 'user': a.user, 'object_id': a.object_id}) -%}
+          {%-   endfor -%}
+          {%- endfor -%}
+          {{ out }}
+
+    # Fica no log do job: se algo falhar daqui em diante, da para refazer
+    # as atribuicoes a mao a partir desta lista.
+    - name: Registrar no log as atribuicoes guardadas
+      ansible.builtin.debug:
+        msg:
+          teams: "{{ rbac_backup_team }}"
+          users: "{{ rbac_backup_user }}"
+
+    - name: Apagar roles divergentes
+      ansible.controller.role_definition:
+        name: "{{ item }}"
+        state: absent
+      loop: "{{ rbac_roles_divergentes }}"
+      changed_when: true
+
+    - name: Recriar roles com as permissoes corretas
+      ansible.controller.role_definition:
+        name: "{{ item.name }}"
+        description: "{{ item.description }}"
+        content_type: "{{ item.content_type }}"
+        permissions: "{{ item.permissions }}"
+        state: present
+      loop: "{{ rbac_roles_desejadas | selectattr('name', 'in', rbac_roles_divergentes) | list }}"
+      loop_control: {label: "{{ item.name }}"}
+      changed_when: true
+
+    - name: Aguardar as roles recriadas no gateway
+      ansible.builtin.uri:
+        url: "{{ aap_host }}/api/gateway/v1/role_definitions/?name={{ item | urlencode }}"
+      register: rbac_role_recriada
+      until: rbac_role_recriada.json.count == 1
+      retries: "{{ rbac_sync_retries }}"
+      delay: "{{ rbac_sync_delay }}"
+      loop: "{{ rbac_roles_divergentes }}"
+
+    - name: Refazer as atribuicoes de Team
+      ansible.controller.role_team_assignment:
+        role_definition: "{{ item.role }}"
+        team: "{{ item.team }}"
+        object_id: "{{ item.object_id }}"
+        state: present
+      loop: "{{ rbac_backup_team }}"
+      loop_control: {label: "{{ item.role }} -> team {{ item.team }} @ {{ item.object_id }}"}
+      changed_when: true
+
+    - name: Refazer as atribuicoes de User
+      ansible.controller.role_user_assignment:
+        role_definition: "{{ item.role }}"
+        user: "{{ item.user }}"
+        object_id: "{{ item.object_id }}"
+        state: present
+      loop: "{{ rbac_backup_user }}"
+      loop_control: {label: "{{ item.role }} -> user {{ item.user }} @ {{ item.object_id }}"}
+      changed_when: true
+
+# ------------------------------------------------ novas ou ja corretas
+- name: Garantir roles novas ou ja corretas
+  ansible.controller.role_definition:
+    name: "{{ item.name }}"
+    description: "{{ item.description }}"
+    content_type: "{{ item.content_type }}"
+    permissions: "{{ item.permissions }}"
+    state: present
+  loop: "{{ rbac_roles_desejadas | rejectattr('name', 'in', rbac_roles_divergentes) | list }}"
+  loop_control: {label: "{{ item.name }}"}
+
+- name: Aguardar as roles no gateway
+  ansible.builtin.uri:
+    url: "{{ aap_host }}/api/gateway/v1/role_definitions/?name={{ item.name | urlencode }}"
+  register: rbac_role_gw
+  until: rbac_role_gw.json.count == 1
+  retries: "{{ rbac_sync_retries }}"
+  delay: "{{ rbac_sync_delay }}"
+  loop: "{{ rbac_roles_desejadas }}"
+  loop_control: {label: "{{ item.name }}"}
+  when: not ansible_check_mode

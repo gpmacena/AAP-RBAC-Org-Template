@@ -1,0 +1,4 @@
+---
+collections:
+  - name: ansible.controller
+    version: ">=4.8.0"  # role_definition / role_team_assignment / controller_api (RBAC AAP 2.7)

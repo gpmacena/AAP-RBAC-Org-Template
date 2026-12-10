@@ -1,0 +1,10 @@
+---
+# Conexao com o AAP via variaveis de ambiente, as mesmas injetadas pela
+# credential "Red Hat Ansible Automation Platform" no Job Template.
+# (Os modulos/lookups ansible.controller.* leem essas variaveis sozinhos; estas
+# aqui sao para as chamadas diretas a API do gateway com ansible.builtin.uri.)
+aap_host: "{{ lookup('ansible.builtin.env', 'CONTROLLER_HOST') | regex_replace('/$', '') }}"
+aap_username: "{{ lookup('ansible.builtin.env', 'CONTROLLER_USERNAME') }}"
+aap_password: "{{ lookup('ansible.builtin.env', 'CONTROLLER_PASSWORD') }}"
+aap_token: "{{ lookup('ansible.builtin.env', 'CONTROLLER_OAUTH_TOKEN') }}"
+aap_validate_certs: "{{ lookup('ansible.builtin.env', 'CONTROLLER_VERIFY_SSL') | default('true', true) | bool }}"

@@ -1,0 +1,145 @@
+---
+# Provisiona no AAP o Project deste repositorio e os Job Templates (com
+# survey) de perfis.yml, org.yml e membro.yml.
+#
+# Primeira vez: rode da sua maquina, com CONTROLLER_HOST/USERNAME/PASSWORD
+# exportados (ou CONTROLLER_OAUTH_TOKEN):
+#   ansible-playbook playbooks/job_templates.yml -e rbac_jt_scm_url=https://github.com/<user>/<repo>.git
+# Depois ele mesmo pode rodar por um Job Template.
+
+- name: RBAC Org - Provisionar Project e Job Templates
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    rbac_jt_organization: Default
+    rbac_jt_project: AAP-RBAC-Org
+    rbac_jt_scm_url: https://github.com/gpmacena/AAP-RBAC-Org.git
+    rbac_jt_scm_branch: main
+    rbac_jt_scm_credential: ""          # credential do Git, se o repo for privado
+    rbac_jt_inventory: Localhost
+    rbac_jt_execution_environment: Default execution environment
+    rbac_jt_credential: AAP Controller - Admin
+    rbac_jt_perfis: [Administrator, Operator, Developer, Auditor]
+
+  tasks:
+    - name: Project
+      ansible.controller.project:
+        name: "{{ rbac_jt_project }}"
+        description: RBAC AAP 2.7 segregado por Organization
+        organization: "{{ rbac_jt_organization }}"
+        scm_type: git
+        scm_url: "{{ rbac_jt_scm_url }}"
+        scm_branch: "{{ rbac_jt_scm_branch }}"
+        credential: "{{ rbac_jt_scm_credential | default(omit, true) }}"
+        scm_update_on_launch: true
+        wait: true
+        state: present
+
+    - name: "Job Template: RBAC Org - Garantir Perfis"
+      ansible.controller.job_template:
+        name: RBAC Org - Garantir Perfis
+        description: Cria/atualiza as roles genericas "Perfil - X" (afeta todas as Orgs; use em janela)
+        organization: "{{ rbac_jt_organization }}"
+        project: "{{ rbac_jt_project }}"
+        inventory: "{{ rbac_jt_inventory }}"
+        execution_environment: "{{ rbac_jt_execution_environment }}"
+        playbook: playbooks/perfis.yml
+        job_type: run
+        ask_job_type_on_launch: true   # permite lancar em "check" para ver o que mudaria
+        credentials:
+          - "{{ rbac_jt_credential }}"
+        state: present
+
+    - name: "Job Template: RBAC Org - Criar Organization"
+      ansible.controller.job_template:
+        name: RBAC Org - Criar Organization
+        description: Cria a Organization (area) com um Team por perfil e vincula a role de cada perfil
+        organization: "{{ rbac_jt_organization }}"
+        project: "{{ rbac_jt_project }}"
+        inventory: "{{ rbac_jt_inventory }}"
+        execution_environment: "{{ rbac_jt_execution_environment }}"
+        playbook: playbooks/org.yml
+        job_type: run
+        ask_job_type_on_launch: true
+        credentials:
+          - "{{ rbac_jt_credential }}"
+        survey_enabled: true
+        survey_spec:
+          name: ""
+          description: ""
+          spec:
+            - question_name: Organization (área)
+              question_description: "Ex.: Infra-Linux. Os Teams serão '{Organization} - {Perfil}'"
+              variable: rbac_org_name
+              type: text
+              min: 1
+              max: 512
+              required: true
+            - question_name: Descrição
+              variable: rbac_org_description
+              type: text
+              min: 0
+              max: 1024
+              required: false
+            - question_name: Perfis
+              question_description: Perfis que terão Team nesta Organization
+              variable: rbac_org_perfis
+              type: multiselect
+              choices: "{{ rbac_jt_perfis }}"
+              default: "{{ rbac_jt_perfis | join('\n') }}"
+              required: true
+            - question_name: Authenticator do AD (opcional)
+              question_description: Nome do authenticator LDAP/AD no AAP. Deixe vazio para não mapear grupos.
+              variable: rbac_ad_authenticator
+              type: text
+              min: 0
+              max: 512
+              required: false
+            - question_name: Grupos do AD (opcional)
+              question_description: "Um por linha, 'Perfil=DN'. Ex.: Operator=cn=gg_aap_linux_oper,ou=grupos,dc=lab,dc=local"
+              variable: rbac_ad_grupos
+              type: textarea
+              min: 0
+              max: 4096
+              required: false
+        state: present
+
+    - name: "Job Template: RBAC Org - Definir Perfil de Usuário"
+      ansible.controller.job_template:
+        name: RBAC Org - Definir Perfil de Usuário
+        description: Coloca o usuário no Team '{Organization} - {Perfil}' e o tira dos outros perfis da Org
+        organization: "{{ rbac_jt_organization }}"
+        project: "{{ rbac_jt_project }}"
+        inventory: "{{ rbac_jt_inventory }}"
+        execution_environment: "{{ rbac_jt_execution_environment }}"
+        playbook: playbooks/membro.yml
+        job_type: run
+        credentials:
+          - "{{ rbac_jt_credential }}"
+        survey_enabled: true
+        survey_spec:
+          name: ""
+          description: ""
+          spec:
+            - question_name: Username
+              question_description: Usuário (precisa já existir no AAP)
+              variable: rbac_user_username
+              type: text
+              min: 1
+              max: 150
+              required: true
+            - question_name: Organization (área)
+              variable: rbac_org_name
+              type: text
+              min: 1
+              max: 512
+              required: true
+            - question_name: Perfil
+              question_description: "'Nenhum' tira o usuário de todos os Teams de perfil desta Organization"
+              variable: rbac_perfil
+              type: multiplechoice
+              choices: "{{ rbac_jt_perfis + ['Nenhum'] }}"
+              required: true
+        state: present

@@ -1,0 +1,233 @@
+---
+# Cria uma Organization (uma por AREA) com um Team por perfil e vincula a
+# cada Team a role do seu perfil, valendo na Organization:
+#
+#   Org "Infra-Linux"
+#    ├─ Team "Infra-Linux - Administrator"  <- role "Perfil - Administrator" @ Infra-Linux
+#    ├─ Team "Infra-Linux - Operator"       <- role "Perfil - Operator"      @ Infra-Linux
+#    ├─ Team "Infra-Linux - Developer"      <- role "Perfil - Developer"     @ Infra-Linux
+#    └─ Team "Infra-Linux - Auditor"        <- role "Perfil - Auditor"       @ Infra-Linux
+#
+# A role e dada ao TEAM; as pessoas entram no Team (pelo AD, com o
+# Authenticator Map opcional abaixo, ou pelo playbook membro.yml).
+#
+# Variaveis (survey do Job Template ou -e):
+#   rbac_org_name         nome da Organization/area (obrigatorio)
+#   rbac_org_description  descricao (opcional)
+#   rbac_org_perfis       perfis que terao Team (lista ou um por linha;
+#                         padrao: todos)
+#   rbac_ad_authenticator nome do authenticator LDAP/AD no AAP (opcional)
+#   rbac_ad_grupos        um por linha, "Perfil=DN do grupo" (opcional), ex.:
+#                         Operator=cn=gg_aap_linux_oper,ou=grupos,dc=lab,dc=local
+#
+# Requer as roles "Perfil - *" (tasks/perfis.yml, chamado pelo playbook).
+# Organization, Teams e atribuicoes ja existentes nao sao recriados.
+# Em --check: so consulta e mostra o que seria criado.
+
+- name: Calcular dados de entrada
+  ansible.builtin.set_fact:
+    org_name: "{{ rbac_org_name | default('') | trim }}"
+    org_description: "{{ rbac_org_description | default('') | trim }}"
+    org_perfis_validos: "{{ rbac_perfis | map(attribute='nome') | list }}"
+    org_perfis: >-
+      {%- set v = rbac_org_perfis | default(rbac_perfis | map(attribute='nome') | list, true) -%}
+      {%- set v = v.splitlines() if v is string else v -%}
+      {{ v | map('trim') | select | list }}
+    org_ad_authenticator: "{{ rbac_ad_authenticator | default('') | trim }}"
+    # DN em minusculas: exigencia do AAP para gatilho por grupo.
+    org_ad_grupos: >-
+      {%- set out = {} -%}
+      {%- for l in (rbac_ad_grupos | default('')).splitlines() | map('trim') | select -%}
+      {%-   set kv = l.split('=', 1) -%}
+      {%-   if kv | length == 2 -%}
+      {%-     set _ = out.update({kv[0] | trim | title: kv[1] | trim | lower}) -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ out }}
+
+- name: Calcular nomes dos Teams
+  ansible.builtin.set_fact:
+    org_teams: >-
+      {%- set out = [] -%}
+      {%- for p in org_perfis -%}
+      {%-   set _ = out.append({'perfil': p, 'team': org_name ~ ' - ' ~ p, 'role': rbac_role_prefix ~ p}) -%}
+      {%- endfor -%}
+      {{ out }}
+
+- name: Validar dados informados
+  ansible.builtin.assert:
+    that:
+      - org_name | length > 0
+      - org_perfis | length > 0
+      - org_perfis | difference(org_perfis_validos) | length == 0
+      - org_ad_grupos.keys() | list | difference(org_perfis) | length == 0
+      - org_ad_grupos | length == 0 or org_ad_authenticator | length > 0
+    fail_msg: >-
+      Informe a Organization e ao menos um perfil valido
+      ({{ org_perfis_validos | join(', ') }}). Grupos do AD so para perfis
+      escolhidos, no formato "Perfil=DN", e exigem o nome do authenticator.
+    quiet: true
+
+# ------------------------------------------------------------ Organization
+- name: Verificar se a Organization ja existe
+  ansible.builtin.uri:
+    url: "{{ aap_host }}/api/gateway/v1/organizations/?name={{ org_name | urlencode }}"
+  register: org_lookup
+  check_mode: false  # consulta somente leitura
+
+- name: Mostrar o plano (check mode)
+  ansible.builtin.debug:
+    msg:
+      - "Organization: {{ org_name }} ({{ 'ja existe' if org_lookup.json.count == 1 else 'seria criada' }})"
+      - "Teams e roles: {{ org_teams | map(attribute='team') | zip(org_teams | map(attribute='role')) | map('join', ' <- ') | list }}"
+      - "Mapas do AD: {{ org_ad_grupos if org_ad_grupos | length > 0 else 'nenhum' }}"
+  when: ansible_check_mode
+
+- name: Criar Organization, Teams e atribuicoes
+  when: not ansible_check_mode
+  block:
+    - name: Criar Organization
+      ansible.builtin.uri:
+        url: "{{ aap_host }}/api/gateway/v1/organizations/"
+        method: POST
+        body_format: json
+        body: {name: "{{ org_name }}", description: "{{ org_description }}"}
+        status_code: 201
+      register: org_created
+      when: org_lookup.json.count == 0
+      changed_when: true
+
+    - name: Registrar id da Organization no gateway
+      ansible.builtin.set_fact:
+        org_gw_id: "{{ org_created.json.id if org_lookup.json.count == 0 else org_lookup.json.results[0].id }}"
+
+    # ------------------------------------------------------------- Teams
+    - name: Verificar Teams existentes
+      ansible.builtin.uri:
+        url: "{{ aap_host }}/api/gateway/v1/teams/?name={{ item.team | urlencode }}&organization={{ org_gw_id }}"
+      loop: "{{ org_teams }}"
+      loop_control: {label: "{{ item.team }}"}
+      register: team_lookup
+
+    - name: Criar Teams
+      ansible.builtin.uri:
+        url: "{{ aap_host }}/api/gateway/v1/teams/"
+        method: POST
+        body_format: json
+        body:
+          name: "{{ item.item.team }}"
+          organization: "{{ org_gw_id }}"
+          description: "Pessoas com o perfil {{ item.item.perfil }} na Organization {{ org_name }}"
+        status_code: 201
+      loop: "{{ team_lookup.results }}"
+      loop_control: {label: "{{ item.item.team }}"}
+      when: item.json.count == 0
+      changed_when: true
+
+    # ---------------------------------------- controller (sincronizacao)
+    - name: Aguardar a Organization no controller
+      ansible.builtin.uri:
+        url: "{{ aap_host }}/api/controller/v2/organizations/?name={{ org_name | urlencode }}"
+      register: org_ctrl
+      until: org_ctrl.json.count == 1
+      retries: "{{ rbac_sync_retries }}"
+      delay: "{{ rbac_sync_delay }}"
+
+    - name: Aguardar os Teams no controller
+      ansible.builtin.uri:
+        url: "{{ aap_host }}/api/controller/v2/teams/?name={{ item.team | urlencode }}&organization={{ org_ctrl.json.results[0].id }}"
+      loop: "{{ org_teams }}"
+      loop_control: {label: "{{ item.team }}"}
+      register: team_ctrl
+      until: team_ctrl.json.count == 1
+      retries: "{{ rbac_sync_retries }}"
+      delay: "{{ rbac_sync_delay }}"
+
+    # ------------------------------------------------------- atribuicoes
+    - name: Vincular a cada Team a role do seu perfil, na Organization
+      ansible.controller.role_team_assignment:
+        role_definition: "{{ item.item.role }}"
+        team: "{{ item.json.results[0].id }}"
+        object_id: "{{ org_ctrl.json.results[0].id }}"
+        state: present
+      loop: "{{ team_ctrl.results }}"
+      loop_control: {label: "{{ item.item.role }} -> {{ item.item.team }} @ {{ org_name }}"}
+
+    # -------------------------------------------- AD (Authenticator Map)
+    # Quem esta no grupo do AD vira membro do Team no login; com revoke,
+    # quem sai do grupo deixa o Team no proximo login.
+    - name: Mapear grupos do AD para os Teams
+      when: org_ad_grupos | length > 0
+      block:
+        - name: Buscar o authenticator do AD
+          ansible.builtin.uri:
+            url: "{{ aap_host }}/api/gateway/v1/authenticators/?name={{ org_ad_authenticator | urlencode }}"
+          register: ad_auth
+
+        - name: Falhar se o authenticator nao existir
+          ansible.builtin.assert:
+            that: ad_auth.json.count == 1
+            fail_msg: "Authenticator '{{ org_ad_authenticator }}' nao encontrado no AAP."
+            quiet: true
+
+        - name: Calcular os mapas desejados
+          ansible.builtin.set_fact:
+            ad_maps: >-
+              {%- set out = [] -%}
+              {%- for t in org_teams if t.perfil in org_ad_grupos -%}
+              {%-   set _ = out.append({
+                      'name': t.team ~ ' (AD)',
+                      'authenticator': ad_auth.json.results[0].id,
+                      'map_type': 'team',
+                      'organization': org_name,
+                      'team': t.team,
+                      'role': rbac_team_member_role,
+                      'revoke': true,
+                      'triggers': {'groups': {'has_or': [org_ad_grupos[t.perfil]]}}}) -%}
+              {%- endfor -%}
+              {{ out }}
+
+        - name: Verificar mapas existentes
+          ansible.builtin.uri:
+            url: "{{ aap_host }}/api/gateway/v1/authenticator_maps/?name={{ item.name | urlencode }}"
+          loop: "{{ ad_maps }}"
+          loop_control: {label: "{{ item.name }}"}
+          register: ad_map_lookup
+
+        - name: Criar mapas novos
+          ansible.builtin.uri:
+            url: "{{ aap_host }}/api/gateway/v1/authenticator_maps/"
+            method: POST
+            body_format: json
+            body: "{{ item.item }}"
+            status_code: 201
+          loop: "{{ ad_map_lookup.results }}"
+          loop_control: {label: "{{ item.item.name }}"}
+          when: item.json.count == 0
+          changed_when: true
+
+        - name: Atualizar mapas que mudaram
+          ansible.builtin.uri:
+            url: "{{ aap_host }}/api/gateway/v1/authenticator_maps/{{ item.json.results[0].id }}/"
+            method: PATCH
+            body_format: json
+            body: "{{ item.item }}"
+          loop: "{{ ad_map_lookup.results }}"
+          loop_control: {label: "{{ item.item.name }}"}
+          when:
+            - item.json.count == 1
+            - >-
+              item.json.results[0].triggers != item.item.triggers
+              or item.json.results[0].team != item.item.team
+              or item.json.results[0].organization != item.item.organization
+              or item.json.results[0].authenticator != item.item.authenticator
+              or item.json.results[0].revoke != item.item.revoke
+          changed_when: true
+
+    - name: Resumo
+      ansible.builtin.debug:
+        msg:
+          - "Organization: {{ org_name }} ({{ 'criada' if org_lookup.json.count == 0 else 'ja existia' }})"
+          - "Teams: {{ org_teams | map(attribute='team') | join(', ') }}"
+          - "Cada Team recebeu a role do seu perfil (Perfil - X) valendo em toda a Organization '{{ org_name }}'."
+          - "Mapas do AD: {{ org_ad_grupos.keys() | list | join(', ') if org_ad_grupos | length > 0 else 'nenhum - use o playbook membro.yml para colocar pessoas nos Teams' }}"

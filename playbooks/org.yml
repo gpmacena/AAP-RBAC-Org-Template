@@ -1,0 +1,40 @@
+---
+# Cria uma Organization (area) com um Team por perfil, cada Team com a role
+# do seu perfil valendo na Organization. Opcionalmente, mapeia grupos do AD
+# para os Teams. Detalhes e variaveis em roles/rbac_org/tasks/org.yml.
+#
+# Antes, garante que as roles "Perfil - *" existem (perfis.yml).
+
+- name: RBAC Org - Criar Organization com Teams de perfil
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars_files:
+    - ../vars/conexao.yml
+    - ../vars/perfis.yml
+
+  module_defaults:
+    ansible.builtin.uri:
+      url_username: "{{ aap_username }}"
+      url_password: "{{ aap_password }}"
+      force_basic_auth: "{{ aap_token | length == 0 }}"
+      headers: "{{ {'Authorization': 'Bearer ' ~ aap_token} if aap_token | length > 0 else {} }}"
+      validate_certs: "{{ aap_validate_certs }}"
+      return_content: true
+
+  tasks:
+    - name: Validar conexao com o AAP
+      ansible.builtin.include_role:
+        name: rbac_org
+        tasks_from: validar_conexao.yml
+
+    - name: Garantir as roles de perfil
+      ansible.builtin.include_role:
+        name: rbac_org
+        tasks_from: perfis.yml
+
+    - name: Criar Organization, Teams e atribuicoes
+      ansible.builtin.include_role:
+        name: rbac_org
+        tasks_from: org.yml

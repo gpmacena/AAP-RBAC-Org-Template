@@ -1,0 +1,11 @@
+---
+# Perfis e prefixo das roles: vars/perfis.yml (carregado pelos playbooks).
+rbac_role_prefix: "Perfil - "
+rbac_perfis: []
+
+# Role nativa do gateway que torna o usuario membro de um Team.
+rbac_team_member_role: Team Member
+
+# Tentativas ao aguardar objetos sincronizarem do gateway para o controller.
+rbac_sync_retries: 20
+rbac_sync_delay: 3

@@ -1,0 +1,36 @@
+---
+# Garante as roles genericas "Perfil - {nome}" de vars/perfis.yml (uma por
+# perfil, para o AAP inteiro). Rode quando mudar permissoes em
+# vars/perfis.yml - em janela de manutencao, porque uma role com permissao
+# alterada e apagada e recriada (afeta todas as Orgs).
+#
+# Use --check antes para ver quais roles seriam recriadas.
+
+- name: RBAC Org - Garantir as roles de perfil
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars_files:
+    - ../vars/conexao.yml
+    - ../vars/perfis.yml
+
+  module_defaults:
+    ansible.builtin.uri:
+      url_username: "{{ aap_username }}"
+      url_password: "{{ aap_password }}"
+      force_basic_auth: "{{ aap_token | length == 0 }}"
+      headers: "{{ {'Authorization': 'Bearer ' ~ aap_token} if aap_token | length > 0 else {} }}"
+      validate_certs: "{{ aap_validate_certs }}"
+      return_content: true
+
+  tasks:
+    - name: Validar conexao com o AAP
+      ansible.builtin.include_role:
+        name: rbac_org
+        tasks_from: validar_conexao.yml
+
+    - name: Garantir as roles de perfil
+      ansible.builtin.include_role:
+        name: rbac_org
+        tasks_from: perfis.yml

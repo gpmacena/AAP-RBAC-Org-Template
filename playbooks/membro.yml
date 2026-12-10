@@ -1,0 +1,32 @@
+---
+# Coloca uma pessoa no Team do perfil escolhido numa Organization (e a tira
+# dos outros perfis dessa Org). Detalhes em roles/rbac_org/tasks/membro.yml.
+
+- name: RBAC Org - Definir perfil de um usuario
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars_files:
+    - ../vars/conexao.yml
+    - ../vars/perfis.yml
+
+  module_defaults:
+    ansible.builtin.uri:
+      url_username: "{{ aap_username }}"
+      url_password: "{{ aap_password }}"
+      force_basic_auth: "{{ aap_token | length == 0 }}"
+      headers: "{{ {'Authorization': 'Bearer ' ~ aap_token} if aap_token | length > 0 else {} }}"
+      validate_certs: "{{ aap_validate_certs }}"
+      return_content: true
+
+  tasks:
+    - name: Validar conexao com o AAP
+      ansible.builtin.include_role:
+        name: rbac_org
+        tasks_from: validar_conexao.yml
+
+    - name: Definir o perfil do usuario
+      ansible.builtin.include_role:
+        name: rbac_org
+        tasks_from: membro.yml

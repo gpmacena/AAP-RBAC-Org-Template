@@ -1,0 +1,10 @@
+---
+- name: Validar variaveis de conexao
+  ansible.builtin.assert:
+    that:
+      - aap_host | length > 0
+      - aap_token | length > 0 or (aap_username | length > 0 and aap_password | length > 0)
+    fail_msg: >-
+      Variaveis CONTROLLER_* ausentes. No AAP, anexe ao Job Template uma credential
+      do tipo "Red Hat Ansible Automation Platform".
+    quiet: true
