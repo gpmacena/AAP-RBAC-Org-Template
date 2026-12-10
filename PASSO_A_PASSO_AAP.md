@@ -217,6 +217,10 @@ Entre como **`teste.admin`** e crie, em `Infra-Linux`:
    (playbook `hello_world.yml`, o inventory e a credential acima).
 5. Um workflow `Linux - Workflow Teste` com o JT acima.
 
+Siga esta ordem: o **Create job template** só fica habilitado depois que
+existe um Project na Org (o AAP 2.7 não tem permissão própria de criar JT,
+ele exige *use* num Project).
+
 Se o `teste.admin` conseguir criar tudo isso, o Administrator está correto.
 
 ## 11. Testar cada perfil
@@ -250,7 +254,8 @@ Depois, teste a troca de perfil: rode o passo 9 mudando `teste.operator` para
 | `Usuario '...' nao encontrado` | Usuário do AD que nunca fez login | Peça para a pessoa entrar uma vez no AAP |
 | `Team '... - X' nao existe` | Org criada sem esse perfil | Rode o passo 7 incluindo o perfil |
 | Job para em "Aguardar ... no controller" | Sincronização gateway → controller lenta | Rode de novo; se persistir, aumente `rbac_sync_retries` |
-| Usuário não consegue criar JT | Escolheu Project ou Inventory de **outra** Org | Use objetos da Org do perfil dele |
+| **Create job template** aparece cinza (Workflow habilitado) | Não há nenhum Project em que o usuário tenha *use*; o AAP 2.7 libera a criação de JT só a partir disso | Crie um Project e um Inventory na Org (Administrator ou Operator) e recarregue a tela. O Developer não cria Project: numa Org vazia ele depende de um dos dois |
+| Usuário não consegue salvar o JT | Escolheu Project ou Inventory de **outra** Org | Use objetos da Org do perfil dele |
 | Usuário saiu do Team sozinho | Mapa do AD com revoke e pessoa fora do grupo | Faça a mudança no grupo do AD |
 | "ignorando ..." no log | Permissão que o AAP não tem | Normal; anote e revise `vars/perfis.yml` |
 
