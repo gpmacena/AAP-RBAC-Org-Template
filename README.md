@@ -59,6 +59,9 @@ vars/
 
 ## Como validar
 
+> Passo a passo completo pela interface do AAP, com o caminho dos menus e
+> checklist por perfil: **[PASSO_A_PASSO_AAP.md](PASSO_A_PASSO_AAP.md)**.
+
 Pré-requisitos no AAP: a credential `AAP Controller - Admin` (tipo *Red Hat
 Ansible Automation Platform*), o inventory `Localhost` e o EE `Default
 execution environment`. Os nomes podem ser trocados nas variáveis
