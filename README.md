@@ -111,5 +111,3 @@ execution environment`. Os nomes podem ser trocados nas variáveis
   coberto aqui.
 - Perfis retirados de uma Org (rodar de novo com menos perfis) **não** têm o
   Team apagado. Remova pela UI.
-# AAP-RBAC-Org
-# AAP-RBAC-Org
