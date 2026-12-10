@@ -13,8 +13,8 @@ e **quais permissões cada perfil recebe**.
 | **Role**         | `Perfil - {Perfil}`    | **uma só no AAP inteiro**, para cada perfil |
 
 - O nome da Organization é usado **exatamente como digitado** no survey
-  (maiúsculas, minúsculas e hífens são mantidos). `BV-INFRA-CLOUD` e
-  `bv-infra-cloud` geram nomes diferentes.
+  (maiúsculas, minúsculas e hífens são mantidos). `ACME-INFRA-CLOUD` e
+  `acme-infra-cloud` geram nomes diferentes.
 - O separador entre a Org e o perfil é **espaço, hífen, espaço** (` - `).
 - A role **não leva o nome da Org**. A mesma role `Perfil - Operator` é
   reaproveitada em todas as Organizations. O que restringe o acesso a uma
@@ -26,39 +26,39 @@ e **quais permissões cada perfil recebe**.
 
 ---
 
-## Exemplo 1: `BV-INFRA-CLOUD`
+## Exemplo 1: `ACME-INFRA-CLOUD`
 
 ```
-Organization "BV-INFRA-CLOUD"
- ├─ Team "BV-INFRA-CLOUD - Administrator"  <- role "Perfil - Administrator" @ BV-INFRA-CLOUD
- ├─ Team "BV-INFRA-CLOUD - Operator"       <- role "Perfil - Operator"      @ BV-INFRA-CLOUD
- ├─ Team "BV-INFRA-CLOUD - Developer"      <- role "Perfil - Developer"     @ BV-INFRA-CLOUD
- └─ Team "BV-INFRA-CLOUD - Auditor"        <- role "Perfil - Auditor"       @ BV-INFRA-CLOUD
+Organization "ACME-INFRA-CLOUD"
+ ├─ Team "ACME-INFRA-CLOUD - Administrator"  <- role "Perfil - Administrator" @ ACME-INFRA-CLOUD
+ ├─ Team "ACME-INFRA-CLOUD - Operator"       <- role "Perfil - Operator"      @ ACME-INFRA-CLOUD
+ ├─ Team "ACME-INFRA-CLOUD - Developer"      <- role "Perfil - Developer"     @ ACME-INFRA-CLOUD
+ └─ Team "ACME-INFRA-CLOUD - Auditor"        <- role "Perfil - Auditor"       @ ACME-INFRA-CLOUD
 ```
 
 | Team                              | Role vinculada           | Vale em           | Descrição do Team (gerada)                                        |
 |-----------------------------------|--------------------------|-------------------|-------------------------------------------------------------------|
-| `BV-INFRA-CLOUD - Administrator`  | `Perfil - Administrator` | `BV-INFRA-CLOUD`  | Pessoas com o perfil Administrator na Organization BV-INFRA-CLOUD |
-| `BV-INFRA-CLOUD - Operator`       | `Perfil - Operator`      | `BV-INFRA-CLOUD`  | Pessoas com o perfil Operator na Organization BV-INFRA-CLOUD      |
-| `BV-INFRA-CLOUD - Developer`      | `Perfil - Developer`     | `BV-INFRA-CLOUD`  | Pessoas com o perfil Developer na Organization BV-INFRA-CLOUD     |
-| `BV-INFRA-CLOUD - Auditor`        | `Perfil - Auditor`       | `BV-INFRA-CLOUD`  | Pessoas com o perfil Auditor na Organization BV-INFRA-CLOUD       |
+| `ACME-INFRA-CLOUD - Administrator`  | `Perfil - Administrator` | `ACME-INFRA-CLOUD`  | Pessoas com o perfil Administrator na Organization ACME-INFRA-CLOUD |
+| `ACME-INFRA-CLOUD - Operator`       | `Perfil - Operator`      | `ACME-INFRA-CLOUD`  | Pessoas com o perfil Operator na Organization ACME-INFRA-CLOUD      |
+| `ACME-INFRA-CLOUD - Developer`      | `Perfil - Developer`     | `ACME-INFRA-CLOUD`  | Pessoas com o perfil Developer na Organization ACME-INFRA-CLOUD     |
+| `ACME-INFRA-CLOUD - Auditor`        | `Perfil - Auditor`       | `ACME-INFRA-CLOUD`  | Pessoas com o perfil Auditor na Organization ACME-INFRA-CLOUD       |
 
-## Exemplo 2: `BV-INFRA-WINDOWS`
+## Exemplo 2: `ACME-INFRA-WINDOWS`
 
 ```
-Organization "BV-INFRA-WINDOWS"
- ├─ Team "BV-INFRA-WINDOWS - Administrator"  <- role "Perfil - Administrator" @ BV-INFRA-WINDOWS
- ├─ Team "BV-INFRA-WINDOWS - Operator"       <- role "Perfil - Operator"      @ BV-INFRA-WINDOWS
- ├─ Team "BV-INFRA-WINDOWS - Developer"      <- role "Perfil - Developer"     @ BV-INFRA-WINDOWS
- └─ Team "BV-INFRA-WINDOWS - Auditor"        <- role "Perfil - Auditor"       @ BV-INFRA-WINDOWS
+Organization "ACME-INFRA-WINDOWS"
+ ├─ Team "ACME-INFRA-WINDOWS - Administrator"  <- role "Perfil - Administrator" @ ACME-INFRA-WINDOWS
+ ├─ Team "ACME-INFRA-WINDOWS - Operator"       <- role "Perfil - Operator"      @ ACME-INFRA-WINDOWS
+ ├─ Team "ACME-INFRA-WINDOWS - Developer"      <- role "Perfil - Developer"     @ ACME-INFRA-WINDOWS
+ └─ Team "ACME-INFRA-WINDOWS - Auditor"        <- role "Perfil - Auditor"       @ ACME-INFRA-WINDOWS
 ```
 
 | Team                                | Role vinculada           | Vale em             |
 |-------------------------------------|--------------------------|---------------------|
-| `BV-INFRA-WINDOWS - Administrator`  | `Perfil - Administrator` | `BV-INFRA-WINDOWS`  |
-| `BV-INFRA-WINDOWS - Operator`       | `Perfil - Operator`      | `BV-INFRA-WINDOWS`  |
-| `BV-INFRA-WINDOWS - Developer`      | `Perfil - Developer`     | `BV-INFRA-WINDOWS`  |
-| `BV-INFRA-WINDOWS - Auditor`        | `Perfil - Auditor`       | `BV-INFRA-WINDOWS`  |
+| `ACME-INFRA-WINDOWS - Administrator`  | `Perfil - Administrator` | `ACME-INFRA-WINDOWS`  |
+| `ACME-INFRA-WINDOWS - Operator`       | `Perfil - Operator`      | `ACME-INFRA-WINDOWS`  |
+| `ACME-INFRA-WINDOWS - Developer`      | `Perfil - Developer`     | `ACME-INFRA-WINDOWS`  |
+| `ACME-INFRA-WINDOWS - Auditor`        | `Perfil - Auditor`       | `ACME-INFRA-WINDOWS`  |
 
 ## As duas juntas no AAP
 
@@ -68,18 +68,18 @@ Organization "BV-INFRA-WINDOWS"
 flowchart TD
     AAP["AAP"]
 
-    AAP --> CLOUD["Organization<br/><b>BV-INFRA-CLOUD</b>"]
-    AAP --> WIN["Organization<br/><b>BV-INFRA-WINDOWS</b>"]
+    AAP --> CLOUD["Organization<br/><b>ACME-INFRA-CLOUD</b>"]
+    AAP --> WIN["Organization<br/><b>ACME-INFRA-WINDOWS</b>"]
 
-    CLOUD --> C1["Team<br/>BV-INFRA-CLOUD - Administrator"]
-    CLOUD --> C2["Team<br/>BV-INFRA-CLOUD - Operator"]
-    CLOUD --> C3["Team<br/>BV-INFRA-CLOUD - Developer"]
-    CLOUD --> C4["Team<br/>BV-INFRA-CLOUD - Auditor"]
+    CLOUD --> C1["Team<br/>ACME-INFRA-CLOUD - Administrator"]
+    CLOUD --> C2["Team<br/>ACME-INFRA-CLOUD - Operator"]
+    CLOUD --> C3["Team<br/>ACME-INFRA-CLOUD - Developer"]
+    CLOUD --> C4["Team<br/>ACME-INFRA-CLOUD - Auditor"]
 
-    WIN --> W1["Team<br/>BV-INFRA-WINDOWS - Administrator"]
-    WIN --> W2["Team<br/>BV-INFRA-WINDOWS - Operator"]
-    WIN --> W3["Team<br/>BV-INFRA-WINDOWS - Developer"]
-    WIN --> W4["Team<br/>BV-INFRA-WINDOWS - Auditor"]
+    WIN --> W1["Team<br/>ACME-INFRA-WINDOWS - Administrator"]
+    WIN --> W2["Team<br/>ACME-INFRA-WINDOWS - Operator"]
+    WIN --> W3["Team<br/>ACME-INFRA-WINDOWS - Developer"]
+    WIN --> W4["Team<br/>ACME-INFRA-WINDOWS - Auditor"]
 
     C1 -.- R1(["Perfil - Administrator"])
     W1 -.- R1
@@ -103,16 +103,16 @@ Versão em texto:
             ┌───────────────────────┴───────────────────────┐
             │                                               │
    ┌────────┴─────────┐                           ┌─────────┴─────────┐
-   │  BV-INFRA-CLOUD  │                           │ BV-INFRA-WINDOWS  │
+   │  ACME-INFRA-CLOUD  │                           │ ACME-INFRA-WINDOWS  │
    └────────┬─────────┘                           └─────────┬─────────┘
             │                                               │
-            ├─ BV-INFRA-CLOUD - Administrator               ├─ BV-INFRA-WINDOWS - Administrator
+            ├─ ACME-INFRA-CLOUD - Administrator               ├─ ACME-INFRA-WINDOWS - Administrator
             │     └ role: Perfil - Administrator            │     └ role: Perfil - Administrator
-            ├─ BV-INFRA-CLOUD - Operator                    ├─ BV-INFRA-WINDOWS - Operator
+            ├─ ACME-INFRA-CLOUD - Operator                    ├─ ACME-INFRA-WINDOWS - Operator
             │     └ role: Perfil - Operator                 │     └ role: Perfil - Operator
-            ├─ BV-INFRA-CLOUD - Developer                   ├─ BV-INFRA-WINDOWS - Developer
+            ├─ ACME-INFRA-CLOUD - Developer                   ├─ ACME-INFRA-WINDOWS - Developer
             │     └ role: Perfil - Developer                │     └ role: Perfil - Developer
-            └─ BV-INFRA-CLOUD - Auditor                     └─ BV-INFRA-WINDOWS - Auditor
+            └─ ACME-INFRA-CLOUD - Auditor                     └─ ACME-INFRA-WINDOWS - Auditor
                   └ role: Perfil - Auditor                        └ role: Perfil - Auditor
 ```
 
@@ -124,13 +124,13 @@ Depois de criar as duas Organizations, o AAP fica assim:
   - `Perfil - Developer`
   - `Perfil - Auditor`
 - **Teams**: 8 no total (4 em cada Org).
-- **Isolamento**: quem está em `BV-INFRA-CLOUD - Operator` opera só a
-  `BV-INFRA-CLOUD`. Não enxerga nada da `BV-INFRA-WINDOWS`, mesmo que a role
+- **Isolamento**: quem está em `ACME-INFRA-CLOUD - Operator` opera só a
+  `ACME-INFRA-CLOUD`. Não enxerga nada da `ACME-INFRA-WINDOWS`, mesmo que a role
   seja a mesma.
 
 > **Perfis parciais:** no survey, o campo *Perfis* permite escolher só alguns.
-> Se você marcar apenas `Operator` e `Auditor` para `BV-INFRA-WINDOWS`, só
-> serão criados `BV-INFRA-WINDOWS - Operator` e `BV-INFRA-WINDOWS - Auditor`.
+> Se você marcar apenas `Operator` e `Auditor` para `ACME-INFRA-WINDOWS`, só
+> serão criados `ACME-INFRA-WINDOWS - Operator` e `ACME-INFRA-WINDOWS - Auditor`.
 > Para incluir os outros depois, rode o JT de novo marcando os perfis que
 > faltam. O que já existe não é recriado.
 
@@ -236,13 +236,13 @@ O JT **RBAC Org - Definir Perfil de Usuário** (`playbooks/membro.yml`) recebe
 *Username*, *Organization* e *Perfil* e coloca o usuário no Team
 `{Org} - {Perfil}`.
 
-Exemplo: usuário `joao.silva`, Org `BV-INFRA-CLOUD`, perfil `Developer`.
+Exemplo: usuário `joao.silva`, Org `ACME-INFRA-CLOUD`, perfil `Developer`.
 
-- Entra em `BV-INFRA-CLOUD - Developer`.
-- Sai automaticamente de `BV-INFRA-CLOUD - Administrator`, `- Operator` e
+- Entra em `ACME-INFRA-CLOUD - Developer`.
+- Sai automaticamente de `ACME-INFRA-CLOUD - Administrator`, `- Operator` e
   `- Auditor`, se estivesse em algum. **Um perfil por pessoa em cada Org.**
 - Os Teams de outras Orgs não são alterados. O mesmo `joao.silva` pode ser
-  `Developer` em `BV-INFRA-CLOUD` e `Auditor` em `BV-INFRA-WINDOWS`.
+  `Developer` em `ACME-INFRA-CLOUD` e `Auditor` em `ACME-INFRA-WINDOWS`.
 - Com o perfil `Nenhum`, o usuário sai de todos os Teams de perfil daquela Org.
 
 O AD só autentica. Não existe mapeamento de grupo do AD para Team: o perfil é
