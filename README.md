@@ -18,8 +18,30 @@ Org "Infra-Linux"
 ```
 
 A role é dada ao **Team**, valendo na **Organization**. As pessoas entram no
-Team pelo grupo do AD (Authenticator Map) ou pelo Job Template "Definir Perfil
-de Usuário". Quem está numa Org não vê nada das outras.
+Team pelo Job Template "Definir Perfil de Usuário". Quem está numa Org não vê
+nada das outras.
+
+## AD: só autenticação
+
+O AD é ligado ao AAP **uma única vez**, com **um único grupo** (ex.:
+`gg_aap_usuarios`). Ele só decide **quem consegue logar**; **toda a permissão
+é gerida no AAP**, pelos Teams.
+
+```
+AD                               AAP
+gg_aap_usuarios  ──Allow map──►  pode logar (quem não está no grupo é barrado)
+                                   │  JT "Definir Perfil de Usuário"
+                                   ▼
+                                 Team "Infra-Linux - Operator" ← Perfil - Operator @ Infra-Linux
+```
+
+- No authenticator LDAP (*Access Management › Authentication Methods*) existe
+  só o mapa **Allow** com *Block non-matching users*. **Não** há mapas de Team
+  nem de Organization, e a automação não cria nenhum.
+- A pessoa só existe no AAP **depois do primeiro login**: ela entra, não vê
+  nada, e aí recebe o perfil pelo JT.
+- Desligamento: tirar do grupo (ou desativar a conta) bloqueia o login. Rode
+  também o JT com perfil **Nenhum** para limpar os Teams.
 
 ## Perfis
 
@@ -50,7 +72,7 @@ não tem.
 ```
 playbooks/
   perfis.yml         garante as 4 roles "Perfil - X"
-  org.yml            cria Org + Teams de perfil + atribuições (+ mapas do AD)
+  org.yml            cria Org + Teams de perfil + atribuições
   membro.yml         coloca uma pessoa no Team do perfil (e tira dos outros da Org)
   job_templates.yml  cria no AAP o Project e os Job Templates com survey
 roles/rbac_org/tasks/
@@ -95,7 +117,8 @@ execution environment`. Os nomes podem ser trocados nas variáveis
 - [ ] Auditor só vê; não executa nem edita
 - [ ] Ninguém vê nada de outra Org
 - [ ] Trocar o perfil do usuário tira o acesso do perfil antigo
-- [ ] (AD) Usuário do grupo entra no Team no login; ao sair do grupo, perde no próximo login
+- [ ] (AD) Usuário fora do grupo não consegue logar
+- [ ] (AD) Usuário do grupo entra sem nenhum acesso; recebe o perfil pelo JT e **continua no Team depois de logout/login**
 
 ## Pontos de atenção
 
@@ -105,13 +128,12 @@ execution environment`. Os nomes podem ser trocados nas variáveis
   atribuições são refeitas. Durante alguns segundos ninguém tem aquele perfil.
   Faça isso em janela de manutenção, rodando antes em *Check*. As atribuições
   guardadas ficam no log do job.
-- **Mapas do AD (opcional, a validar):** são criados via
-  `/api/gateway/v1/authenticator_maps/`, com tipo `team`, `revoke: true` e
-  gatilho por grupo (DN em minúsculas). Confira na UI (*Authentication* →
-  authenticator → *Mapping*) se ficaram como esperado. Com `revoke`, quem for
-  colocado no Team manualmente e não estiver no grupo sai no próximo login.
-- **Saída do AD vale no próximo login.** Para desligamento imediato, desative a
-  conta no AD e tire a pessoa do Team.
+- **"Remove users" do authenticator (a validar):** se essa opção tirar das
+  Teams, a cada login, quem não foi colocado por um mapa, o perfil dado pelo
+  JT se perde. Teste com logout/login (checklist acima); se o usuário sair
+  do Team, desmarque a opção.
+- **Sessões ativas** continuam até expirar. Para desligamento imediato,
+  desative a conta no AD **e** rode o JT com perfil `Nenhum`.
 - **Recursos compartilhados entre áreas** (credentials, EEs, workflows de ponta
   a ponta) precisam de permissão objeto a objeto entre Orgs. Isso não está
   coberto aqui.

@@ -5,10 +5,9 @@
 #
 # Com perfil "Nenhum", a pessoa sai de todos os Teams de perfil da Org.
 #
-# Use para usuarios locais, excecoes, ou enquanto o mapeamento do AD nao
-# existe. ATENCAO: se o Team tiver Authenticator Map do AD com revoke,
-# quem nao estiver no grupo do AD e removido do Team no proximo login -
-# nesse caso a mudanca de perfil deve ser feita no AD.
+# E a UNICA forma de dar perfil: o AD so libera o login (um grupo unico),
+# toda permissao e gerida no AAP. Usuarios do AD so existem no AAP depois
+# do primeiro login - antes disso este playbook falha com "nao encontrado".
 #
 # Variaveis (survey do Job Template ou -e):
 #   rbac_user_username  username (precisa ja existir no AAP)

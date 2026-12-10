@@ -130,7 +130,6 @@ RBAC já com survey. Faz-se uma vez, e de novo sempre que os surveys mudarem.
    - **Organization (área):** `Infra-Linux`
    - **Descrição:** opcional
    - **Perfis:** deixe os 4 marcados
-   - **Authenticator do AD / Grupos do AD:** deixe vazio por enquanto (passo 9)
 3. **Launch** e leia o plano no final do output:
    ```
    Organization: Infra-Linux (seria criada)
@@ -149,7 +148,7 @@ o teste de isolamento do passo 11.
 ## 8. Usuários de teste
 
 Crie 4 usuários locais, um por perfil, para testar (ou use usuários do AD que
-já tenham feito login uma vez):
+já tenham feito login uma vez, veja o passo 9):
 
 1. **Access Management › Users** → **Create user**.
 2. Ex.: `teste.admin`, `teste.operator`, `teste.developer`, `teste.auditor`.
@@ -158,8 +157,6 @@ já tenham feito login uma vez):
    feito no próximo passo.
 
 ## 9. Colocar cada pessoa no seu perfil
-
-### Opção A: pelo Job Template (usuário local ou exceção)
 
 1. **Automation Execution › Templates** → `RBAC Org - Definir Perfil de Usuário` → **Launch**.
 2. Survey:
@@ -174,36 +171,23 @@ Para **trocar** o perfil, rode de novo com o perfil novo: a pessoa sai do
 Team antigo daquela Org. Para **tirar** a pessoa da Org, use o perfil
 `Nenhum`.
 
-### Opção B: pelo AD (recomendado em produção)
+### Usuários do AD
 
-Quem está no grupo do AD vira membro do Team sozinho, no login.
+O AD só autentica: **um único grupo** (ex.: `gg_aap_usuarios`) libera o
+login, e o perfil é sempre dado por este JT. Não existe mapa de grupo para
+Team.
 
-1. Descubra o **nome do authenticator** do AD em **Access Management ›
-   Authentication Methods**. É o nome que aparece na lista, ex.: `AD Lab`.
-2. Tenha o **DN de cada grupo**, um por perfil, ex.:
-   `cn=gg_aap_linux_oper,ou=grupos,dc=lab,dc=local`.
-3. Rode `RBAC Org - Criar Organization` de novo para a mesma Org, agora
-   preenchendo:
-   - **Authenticator do AD:** `AD Lab`
-   - **Grupos do AD** (um por linha):
-     ```
-     Administrator=cn=gg_aap_linux_admin,ou=grupos,dc=lab,dc=local
-     Operator=cn=gg_aap_linux_oper,ou=grupos,dc=lab,dc=local
-     Developer=cn=gg_aap_linux_dev,ou=grupos,dc=lab,dc=local
-     Auditor=cn=gg_aap_linux_audit,ou=grupos,dc=lab,dc=local
-     ```
-4. Confira em **Access Management › Authentication Methods** → `AD Lab` →
-   aba **Mapping**. Deve haver um mapa `Infra-Linux - {Perfil} (AD)` do tipo
-   **Team**, com gatilho **Based on groups** e o DN do grupo.
-5. Entre com um usuário do grupo e confira, no Team, que ele virou membro.
-
-> **Esta parte precisa de validação:** os mapas são criados pela API do
-> gateway. Se o job falhar nesse passo, ou se o mapa ficar diferente na tela,
-> mande o output e a tela do mapa.
->
-> Com os mapas ativos, **mudança de perfil se faz no AD**: quem for colocado
-> no Team pelo Job Template e não estiver no grupo é removido no próximo
-> login.
+1. Confira em **Access Management › Authentication Methods** → authenticator
+   do AD → aba **Mapping** que existe só o mapa **Allow** (gatilho *Based on
+   groups* com o DN do grupo único, em minúsculas, e *Block non-matching
+   users*). Não crie mapas de Team nem de Organization.
+2. Peça para a pessoa (do grupo) **entrar uma vez** no AAP. Ela entra sem ver
+   nada: o usuário passa a existir.
+3. Rode este JT com o username dela.
+4. **Teste importante:** peça para ela sair e entrar de novo, e confira que
+   continua no Team. Se tiver saído, desmarque **Remove users** no
+   authenticator e repita.
+5. Com um usuário **fora** do grupo, confira que o login é negado.
 
 ## 10. Criar objetos de teste na Org
 
@@ -251,12 +235,13 @@ Depois, teste a troca de perfil: rode o passo 9 mudando `teste.operator` para
 |---|---|---|
 | `Variaveis CONTROLLER_* ausentes` | JT sem a credential do passo 1 | Anexe `AAP Controller - Admin` ao Job Template |
 | Sync do Project falha | Repo privado sem credential, ou collection indisponível | Passo 2; conferir o Automation Hub/Galaxy |
-| `Usuario '...' nao encontrado` | Usuário do AD que nunca fez login | Peça para a pessoa entrar uma vez no AAP |
+| `Usuario '...' nao encontrado` | Usuário do AD que nunca fez login | Peça para a pessoa entrar uma vez no AAP e rode o JT de novo |
 | `Team '... - X' nao existe` | Org criada sem esse perfil | Rode o passo 7 incluindo o perfil |
 | Job para em "Aguardar ... no controller" | Sincronização gateway → controller lenta | Rode de novo; se persistir, aumente `rbac_sync_retries` |
 | **Create job template** aparece cinza (Workflow habilitado) | Não há nenhum Project em que o usuário tenha *use*; o AAP 2.7 libera a criação de JT só a partir disso | Crie um Project e um Inventory na Org (Administrator ou Operator) e recarregue a tela. O Developer não cria Project: numa Org vazia ele depende de um dos dois |
 | Usuário não consegue salvar o JT | Escolheu Project ou Inventory de **outra** Org | Use objetos da Org do perfil dele |
-| Usuário saiu do Team sozinho | Mapa do AD com revoke e pessoa fora do grupo | Faça a mudança no grupo do AD |
+| Usuário do AD perde o Team a cada login | Opção **Remove users** do authenticator, ou algum mapa de Team/Org esquecido | Desmarque a opção; apague mapas que não sejam o Allow |
+| Usuário do AD não consegue logar | Não está no grupo único do Allow map | Peça a inclusão no grupo ao time do AD |
 | "ignorando ..." no log | Permissão que o AAP não tem | Normal; anote e revise `vars/perfis.yml` |
 
 ## 13. Limpar o ambiente de teste
@@ -264,10 +249,8 @@ Depois, teste a troca de perfil: rode o passo 9 mudando `teste.operator` para
 1. Apague os objetos de teste da `Infra-Linux` (como `teste.admin` ou admin da plataforma).
 2. **Access Management › Teams**: apague os Teams `Infra-Linux - *` e `Infra-Windows - *`.
 3. **Access Management › Organizations**: apague `Infra-Linux` e `Infra-Windows`.
-4. Se usou o AD: **Authentication Methods** → authenticator → **Mapping**,
-   apague os mapas `... (AD)`.
-5. **Access Management › Users**: apague os usuários `teste.*`.
-6. As roles `Perfil - *` podem ficar. Para removê-las, apague em
+4. **Access Management › Users**: apague os usuários `teste.*`.
+5. As roles `Perfil - *` podem ficar. Para removê-las, apague em
    **Access Management › Roles**, depois que nenhum Team as usar.
 
 ---

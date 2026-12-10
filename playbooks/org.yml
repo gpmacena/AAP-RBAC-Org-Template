@@ -1,7 +1,7 @@
 ---
 # Cria uma Organization (area) com um Team por perfil, cada Team com a role
-# do seu perfil valendo na Organization. Opcionalmente, mapeia grupos do AD
-# para os Teams. Detalhes e variaveis em roles/rbac_org/tasks/org.yml.
+# do seu perfil valendo na Organization. Detalhes e variaveis em
+# roles/rbac_org/tasks/org.yml.
 #
 # Antes, garante que as roles "Perfil - *" existem (perfis.yml).
 

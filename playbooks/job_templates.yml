@@ -92,20 +92,6 @@
               choices: "{{ rbac_jt_perfis }}"
               default: "{{ rbac_jt_perfis | join('\n') }}"
               required: true
-            - question_name: Authenticator do AD (opcional)
-              question_description: Nome do authenticator LDAP/AD no AAP. Deixe vazio para não mapear grupos.
-              variable: rbac_ad_authenticator
-              type: text
-              min: 0
-              max: 512
-              required: false
-            - question_name: Grupos do AD (opcional)
-              question_description: "Um por linha, 'Perfil=DN'. Ex.: Operator=cn=gg_aap_linux_oper,ou=grupos,dc=lab,dc=local"
-              variable: rbac_ad_grupos
-              type: textarea
-              min: 0
-              max: 4096
-              required: false
         state: present
 
     - name: "Job Template: RBAC Org - Definir Perfil de Usuário"
